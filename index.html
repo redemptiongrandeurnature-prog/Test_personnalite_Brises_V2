@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz Immersif — Grandeur Nature</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Cinzel:wght@400;500&family=Raleway:wght@200;300;400&display=swap" rel="stylesheet">
+
+<style>
+  /* ============================================================
+     RESET & BASE
+  ============================================================ */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --noir:        #050508;
+    --brume:       #0d1117;
+    --argent:      #c8cfd8;
+    --or:          #b89a5a;
+    --or-pale:     #d4b97a;
+    --blanc:       #f0ece4;
+    --transition:  800ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: var(--noir);
+    color: var(--blanc);
+    font-family: 'Raleway', sans-serif;
+    font-weight: 300;
+    cursor: default;
+  }
+
+  /* ============================================================
+     COUCHE 1 — FOND VIDÉO / SIMULATION BRUME
+     → En production: remplace .bg-layer par des <iframe> Vimeo
+  ============================================================ */
+  #scene {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+  }
+
+  /* --- COMMENT POUR INTÉGRATION VIMEO ---
+     Chaque .bg-layer devient:
+     <iframe class="bg-layer vimeo-bg" id="bg-step-0"
+       src="https://player.vimeo.com/video/TON_ID?background=1&autoplay=1&loop=1&muted=1"
+       frameborder="0" allow="autoplay; fullscreen">
+     </iframe>
+     Le paramètre &background=1 masque tous les contrôles Vimeo.
+  ---------------------------------------- */
+
+  .bg-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+    opacity: 0;
+    transition: opacity 1400ms cubic-bezier(0.4, 0, 0.2, 1);
+    background: var(--noir);
+    overflow: hidden;
+  }
+  .bg-layer.active { opacity: 1; }
+
+  /* Simulation CSS de l'ambiance brumeuse par étape */
+  .bg-layer::before,
+  .bg-layer::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(90px);
+    animation: drift 18s ease-in-out infinite alternate;
+  }
+
+  /* Step 0 — Intro: bleu nuit froid */
+  #bg-0::before {
+    width: 70vw; height: 70vw;
+    top: -20%; left: -10%;
+    background: radial-gradient(ellipse, #0a1628 0%, transparent 70%);
+  }
+  #bg-0::after {
+    width: 50vw; height: 50vw;
+    bottom: -10%; right: 5%;
+    background: radial-gradient(ellipse, #091420 0%, transparent 70%);
+    animation-delay: -6s;
+  }
+
+  /* Step 1 — Forêt: vert sombre */
+  #bg-1::before {
+    width: 80vw; height: 60vw;
+    top: 10%; left: -20%;
+    background: radial-gradient(ellipse, #0b1a10 0%, transparent 65%);
+  }
+  #bg-1::after {
+    width: 60vw; height: 60vw;
+    bottom: 0; right: -10%;
+    background: radial-gradient(ellipse, #0a1a0d 0%, transparent 70%);
+    animation-delay: -9s;
+  }
+
+  /* Step 2 — Eau: bleu-gris */
+  #bg-2::before {
+    width: 90vw; height: 55vw;
+    top: 5%; left: -5%;
+    background: radial-gradient(ellipse, #0d1620 0%, transparent 60%);
+  }
+  #bg-2::after {
+    width: 55vw; height: 80vw;
+    bottom: -20%; right: 0;
+    background: radial-gradient(ellipse, #0b1828 0%, transparent 65%);
+    animation-delay: -4s;
+  }
+
+  /* Step 3 — Feu: rouge brique foncé */
+  #bg-3::before {
+    width: 75vw; height: 65vw;
+    top: -15%; left: 15%;
+    background: radial-gradient(ellipse, #1a0d0a 0%, transparent 65%);
+  }
+  #bg-3::after {
+    width: 65vw; height: 55vw;
+    bottom: -5%; right: -5%;
+    background: radial-gradient(ellipse, #180c08 0%, transparent 70%);
+    animation-delay: -7s;
+  }
+
+  /* Step 4 — Révélation: or doux */
+  #bg-4::before {
+    width: 100vw; height: 70vw;
+    top: -10%; left: -10%;
+    background: radial-gradient(ellipse, #1a1508 0%, transparent 60%);
+  }
+  #bg-4::after {
+    width: 60vw; height: 100vw;
+    bottom: -30%; right: 10%;
+    background: radial-gradient(ellipse, #1c1609 0%, transparent 65%);
+    animation-delay: -11s;
+  }
+
+  /* Step 5 — Résultat */
+  #bg-5::before {
+    width: 80vw; height: 80vw;
+    top: -20%; left: -5%;
+    background: radial-gradient(ellipse, #141008 0%, transparent 55%);
+  }
+  #bg-5::after {
+    width: 70vw; height: 70vw;
+    bottom: -15%; right: -10%;
+    background: radial-gradient(ellipse, #0f0c06 0%, transparent 60%);
+    animation-delay: -8s;
+  }
+
+  @keyframes drift {
+    0%   { transform: translate(0, 0) scale(1); }
+    33%  { transform: translate(3vw, -2vh) scale(1.05); }
+    66%  { transform: translate(-2vw, 3vh) scale(0.97); }
+    100% { transform: translate(1vw, -1vh) scale(1.03); }
+  }
+
+  /* ============================================================
+     COUCHE 2 — BRUME PERMANENTE (overlays)
+  ============================================================ */
+  #fog {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Vignette sombre sur les bords */
+  #fog::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 100% 100% at 50% 50%,
+        transparent 30%,
+        rgba(0,0,0,0.5) 70%,
+        rgba(0,0,0,0.85) 100%);
+  }
+
+  /* Nappe de brume animée en bas */
+  #fog::after {
+    content: '';
+    position: absolute;
+    bottom: -10%;
+    left: -10%;
+    right: -10%;
+    height: 45%;
+    background: radial-gradient(ellipse 120% 100% at 50% 100%,
+      rgba(8,12,20,0.95) 0%,
+      rgba(8,12,20,0.6) 50%,
+      transparent 100%);
+    animation: fog-breathe 12s ease-in-out infinite alternate;
+  }
+
+  @keyframes fog-breathe {
+    0%   { transform: scaleX(1) translateY(0); opacity: 0.8; }
+    50%  { transform: scaleX(1.03) translateY(-2%); opacity: 1; }
+    100% { transform: scaleX(0.98) translateY(1%); opacity: 0.85; }
+  }
+
+  /* Particules de brume flottantes */
+  .mist-particle {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(40px);
+    pointer-events: none;
+    z-index: 2;
+    animation: mist-float linear infinite;
+    opacity: 0;
+  }
+
+  @keyframes mist-float {
+    0%   { transform: translateX(-100px) translateY(0); opacity: 0; }
+    10%  { opacity: 0.06; }
+    90%  { opacity: 0.04; }
+    100% { transform: translateX(calc(100vw + 100px)) translateY(-30px); opacity: 0; }
+  }
+
+  /* Horizon brumeux central */
+  .horizon {
+    position: fixed;
+    left: 0; right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 30vh;
+    background: radial-gradient(ellipse 80% 100% at 50% 50%,
+      rgba(180,190,200,0.025) 0%,
+      transparent 70%);
+    pointer-events: none;
+    z-index: 2;
+    animation: horizon-pulse 16s ease-in-out infinite alternate;
+  }
+
+  @keyframes horizon-pulse {
+    0%   { opacity: 0.5; transform: translateY(-50%) scaleX(1); }
+    100% { opacity: 1;   transform: translateY(-50%) scaleX(1.1); }
+  }
+
+  /* ============================================================
+     COUCHE 3 — INTERFACE QUIZ
+  ============================================================ */
+  #app {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ---- Écrans (steps) ---- */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 900ms ease;
+  }
+  .screen.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* ---- Barre de progression ---- */
+  #progress-bar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: rgba(200,207,216,0.1);
+    z-index: 20;
+    overflow: visible;
+  }
+  #progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, transparent, var(--or), transparent);
+    width: 0%;
+    transition: width 800ms cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 0 8px rgba(184,154,90,0.6);
+  }
+
+  /* ---- Numéro d'étape ---- */
+  #step-counter {
+    position: fixed;
+    top: 2rem;
+    right: 2.5rem;
+    font-family: 'Cinzel', serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    color: rgba(200,207,216,0.35);
+    z-index: 20;
+    transition: opacity var(--transition);
+  }
+
+  /* ---- Titre principal (intro) ---- */
+  .main-title {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(1.8rem, 5vw, 3.5rem);
+    font-weight: 400;
+    letter-spacing: 0.25em;
+    color: var(--blanc);
+    text-align: center;
+    line-height: 1.3;
+    margin-bottom: 1rem;
+    text-shadow: 0 0 60px rgba(184,154,90,0.2);
+  }
+
+  .subtitle {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: clamp(0.9rem, 2.2vw, 1.3rem);
+    color: rgba(200,207,216,0.55);
+    text-align: center;
+    max-width: 480px;
+    line-height: 1.8;
+    margin-bottom: 3.5rem;
+    letter-spacing: 0.05em;
+  }
+
+  /* ---- Question ---- */
+  .question-label {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(0.55rem, 1.2vw, 0.7rem);
+    letter-spacing: 0.4em;
+    color: var(--or);
+    text-align: center;
+    margin-bottom: 1.5rem;
+    text-transform: uppercase;
+    opacity: 0.8;
+  }
+
+  .question-text {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(1.3rem, 3.5vw, 2.2rem);
+    font-weight: 300;
+    text-align: center;
+    max-width: 680px;
+    line-height: 1.55;
+    color: var(--blanc);
+    margin-bottom: 3rem;
+    letter-spacing: 0.03em;
+  }
+
+  /* ---- Choix ---- */
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    width: 100%;
+    max-width: 500px;
+  }
+
+  .choice-btn {
+    position: relative;
+    background: transparent;
+    border: 1px solid rgba(200,207,216,0.12);
+    color: var(--argent);
+    font-family: 'Raleway', sans-serif;
+    font-weight: 300;
+    font-size: clamp(0.8rem, 1.8vw, 0.95rem);
+    letter-spacing: 0.12em;
+    padding: 1.1rem 2rem;
+    cursor: pointer;
+    transition: all 400ms cubic-bezier(0.4, 0, 0.2, 1);
+    text-align: left;
+    overflow: hidden;
+  }
+
+  .choice-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg,
+      rgba(184,154,90,0.0) 0%,
+      rgba(184,154,90,0.06) 50%,
+      rgba(184,154,90,0.0) 100%);
+    transform: translateX(-100%);
+    transition: transform 500ms ease;
+  }
+
+  .choice-btn:hover::before { transform: translateX(0); }
+
+  .choice-btn:hover {
+    border-color: rgba(184,154,90,0.4);
+    color: var(--blanc);
+    box-shadow: 0 0 20px rgba(184,154,90,0.08),
+                inset 0 0 20px rgba(184,154,90,0.04);
+  }
+
+  .choice-btn.selected {
+    border-color: var(--or);
+    color: var(--or-pale);
+    background: rgba(184,154,90,0.07);
+    box-shadow: 0 0 30px rgba(184,154,90,0.12);
+  }
+
+  .choice-letter {
+    font-family: 'Cinzel', serif;
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: var(--or);
+    margin-right: 1rem;
+    opacity: 0.7;
+  }
+
+  /* ---- Boutons navigation ---- */
+  .btn-primary {
+    margin-top: 2.5rem;
+    background: transparent;
+    border: 1px solid rgba(184,154,90,0.4);
+    color: var(--or-pale);
+    font-family: 'Cinzel', serif;
+    font-size: 0.65rem;
+    font-weight: 500;
+    letter-spacing: 0.4em;
+    padding: 1rem 3rem;
+    cursor: pointer;
+    transition: all 500ms ease;
+    text-transform: uppercase;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-primary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg,
+      rgba(184,154,90,0.0),
+      rgba(184,154,90,0.1));
+    opacity: 0;
+    transition: opacity 400ms ease;
+  }
+
+  .btn-primary:hover { 
+    border-color: var(--or);
+    box-shadow: 0 0 40px rgba(184,154,90,0.15),
+                inset 0 0 20px rgba(184,154,90,0.05);
+    letter-spacing: 0.5em;
+  }
+  .btn-primary:hover::after { opacity: 1; }
+
+  .btn-primary:disabled {
+    opacity: 0.25;
+    cursor: not-allowed;
+    letter-spacing: 0.4em;
+  }
+
+  /* ---- Écran résultat ---- */
+  .result-profile {
+    text-align: center;
+    max-width: 600px;
+  }
+
+  .result-archetype {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(1.6rem, 4.5vw, 3rem);
+    color: var(--or-pale);
+    letter-spacing: 0.2em;
+    margin-bottom: 0.5rem;
+    text-shadow: 0 0 40px rgba(184,154,90,0.3);
+  }
+
+  .result-subtitle {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: clamp(1rem, 2.5vw, 1.4rem);
+    color: rgba(200,207,216,0.6);
+    margin-bottom: 2.5rem;
+    letter-spacing: 0.08em;
+  }
+
+  .result-answers {
+    width: 100%;
+    border-top: 1px solid rgba(200,207,216,0.08);
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    text-align: left;
+  }
+
+  .answer-row {
+    display: flex;
+    gap: 1rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.05em;
+    color: rgba(200,207,216,0.45);
+    font-family: 'Raleway', sans-serif;
+    font-weight: 300;
+  }
+
+  .answer-row span:first-child {
+    color: rgba(184,154,90,0.5);
+    font-family: 'Cinzel', serif;
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    white-space: nowrap;
+    min-width: 80px;
+  }
+
+  .answer-row span:last-child {
+    color: rgba(200,207,216,0.7);
+  }
+
+  /* Séparateur décoratif */
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    margin: 1rem 0;
+    width: 100%;
+    max-width: 300px;
+  }
+  .divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(184,154,90,0.3), transparent);
+  }
+  .divider-diamond {
+    width: 5px; height: 5px;
+    background: var(--or);
+    transform: rotate(45deg);
+    opacity: 0.5;
+  }
+
+  /* ---- Champ email résultat ---- */
+  .email-section {
+    margin-top: 1.5rem;
+    width: 100%;
+    max-width: 420px;
+    text-align: center;
+  }
+
+  .email-label {
+    font-family: 'Cinzel', serif;
+    font-size: 0.6rem;
+    letter-spacing: 0.35em;
+    color: rgba(184,154,90,0.6);
+    margin-bottom: 0.8rem;
+    display: block;
+  }
+
+  .email-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(200,207,216,0.2);
+    color: var(--blanc);
+    font-family: 'Raleway', sans-serif;
+    font-weight: 300;
+    font-size: 0.9rem;
+    letter-spacing: 0.1em;
+    padding: 0.8rem 0.5rem;
+    text-align: center;
+    outline: none;
+    transition: border-color 400ms ease;
+  }
+  .email-input::placeholder { color: rgba(200,207,216,0.25); }
+  .email-input:focus { border-bottom-color: rgba(184,154,90,0.5); }
+
+  /* ---- Animation d'entrée pour les éléments ---- */
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .screen.active .question-label  { animation: fade-up 600ms 100ms both ease; }
+  .screen.active .question-text   { animation: fade-up 600ms 250ms both ease; }
+  .screen.active .choices         { animation: fade-up 600ms 400ms both ease; }
+  .screen.active .btn-primary     { animation: fade-up 600ms 550ms both ease; }
+  .screen.active .main-title      { animation: fade-up 700ms 200ms both ease; }
+  .screen.active .subtitle        { animation: fade-up 700ms 400ms both ease; }
+  .screen.active .result-archetype{ animation: fade-up 700ms 100ms both ease; }
+  .screen.active .result-subtitle { animation: fade-up 700ms 250ms both ease; }
+  .screen.active .result-answers  { animation: fade-up 700ms 450ms both ease; }
+  .screen.active .email-section   { animation: fade-up 700ms 600ms both ease; }
+
+  /* Mobile */
+  @media (max-width: 600px) {
+    .question-text { font-size: 1.2rem; }
+    .choices { gap: 0.7rem; }
+    .choice-btn { padding: 1rem 1.2rem; font-size: 0.82rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ======================================================
+     COUCHE 1 — FONDS (simulés ici, Vimeo en production)
+====================================================== -->
+<div id="scene">
+  <div class="bg-layer active" id="bg-0"></div>
+  <div class="bg-layer" id="bg-1"></div>
+  <div class="bg-layer" id="bg-2"></div>
+  <div class="bg-layer" id="bg-3"></div>
+  <div class="bg-layer" id="bg-4"></div>
+  <div class="bg-layer" id="bg-5"></div>
+</div>
+
+<!-- ======================================================
+     COUCHE 2 — BRUME
+====================================================== -->
+<div id="fog"></div>
+<div class="horizon"></div>
+
+<!-- ======================================================
+     COUCHE 3 — INTERFACE
+====================================================== -->
+<div id="progress-bar"><div id="progress-fill"></div></div>
+<div id="step-counter"></div>
+
+<div id="app">
+
+  <!-- ÉCRAN 0 — INTRO -->
+  <div class="screen active" id="screen-0">
+    <p class="question-label">Grandeur Nature</p>
+    <h1 class="main-title">Découvrez<br>votre profil</h1>
+    <p class="subtitle">
+      Une expérience de quelques instants pour révéler<br>
+      le joueur que vous êtes vraiment.
+    </p>
+    <div class="divider"><div class="divider-diamond"></div></div>
+    <button class="btn-primary" onclick="nextStep()">Commencer l'expérience</button>
+  </div>
+
+  <!-- ÉCRAN 1 — QUESTION 1 -->
+  <div class="screen" id="screen-1">
+    <p class="question-label">Révélation I / IV</p>
+    <h2 class="question-text">
+      Vous entrez dans la forêt.<br>
+      Qu'est-ce qui attire votre regard en premier?
+    </h2>
+    <div class="choices" id="choices-1">
+      <button class="choice-btn" onclick="selectChoice(this, 1, 'Environnement', 'Les détails du décor — les textures, la lumière, la géographie')">
+        <span class="choice-letter">A</span>
+        Les détails du décor — textures, lumière, géographie
+      </button>
+      <button class="choice-btn" onclick="selectChoice(this, 1, 'Stratégie', 'Les chemins et les sorties possibles')">
+        <span class="choice-letter">B</span>
+        Les chemins et les sorties possibles
+      </button>
+      <button class="choice-btn" onclick="selectChoice(this, 1, 'Collectif', 'L'endroit le plus confortable pour le groupe')">
+        <span class="choice-letter">C</span>
+        L'endroit le plus confortable pour le groupe
+      </button>
+      <button class="choice-btn" onclick="selectChoice(this, 1, 'Action', 'Le premier obstacle à franchir')">
+        <span class="choice-letter">D</span>
+        Le premier obstacle à franchir
+      </button>
+    </div>
+    <button class="btn-primary" id="btn-1" onclick="nextStep()" disabled>Continuer</button>
+  </div>
+
+  <!-- ÉCRAN 2 — QUESTION 2 -->
+  <div class="screen" id="screen-2">
+    <p class="question-label">Révélation II / IV</p>
+    <h2 class="question-text">
+      Une décision doit être prise rapidement.<br>
+      Quelle est votre première réaction?
+    </h2>
+    <div class="choices" id="choices-2">
+      <button class="choice-btn" onclick="selectChoice(this, 2, 'Instinct', 'Je fais confiance à mon instinct — il ne m'a jamais trahi')">
+        <span class="choice-letter">A</span>
+        Je fais confiance à mon instinct — il ne m'a jamais trahi
+      </button>
+      <button class="choice-btn" onclick="selectChoice(this, 2, 'Analyse', 'Je rassemble rapidement les informations disponibles')">
+        <span class="choice-letter">B</span>
+        Je rassemble rapidement les informations disponibles
+      </button>
+      <button class="choice-btn" onclick="selectChoice(this, 2, 'Consensus', 'Je consulte les autres avant de trancher')">
+        <span class="choice-letter">C</span>
+        Je consulte les autres avant de trancher
+      </button>
+      <button class="choice-btn" onclick="selectChoice(this, 2, 'Attente', 'J'attends — précipiter une décision est rarement bon')">
+        <span class="choice-letter">D</span>
+        J'attends — précipiter une décision est rarement bon
+      </button>
+    </div>
+    <button class="btn-primary" id="btn-2" onclick="nextStep()" disabled>Continuer</button>
+  </div>
+
+  <!-- ÉCRAN 3 — QUESTION 3 -->
+  <div class="screen" id="screen-3">
+    <p class="question-label">Révélation III / IV</p>
+    <h2 class="question-text">
+      Votre équipe fait face à un obstacle imprévu.<br>
+      Quel rôle endossez-vous naturellement?
+    </h2>
+    <div class="choices" id="choices-3">
+      <button class="choice-btn" onclick="selectChoice(this, 3, 'Meneur', 'Je prends les devants et propose un plan')">
+        <span class="choice-letter">A</span>
+        Je prends les devants et propose un plan
+      </button>
+      <button class="choice-btn" onclick="selectChoice(this, 3, 'Soutien', 'Je soutiens ceux qui en ont besoin — la cohésion prime')">
+        <span class="choice-letter">B</span>
+        Je soutiens ceux qui en ont besoin — la cohésion prime
+      </button>
+      <button class="choice-btn" onclick="selectChoice(this, 3, 'Ingénieur', 'Je cherche la solution technique ou créative')">
+        <span class="choice-letter">C</span>
+        Je cherche la solution technique ou créative
+      </button>
+      <button class="choice-btn" onclick="selectChoice(this, 3, 'Éclaireur', 'J'explore les options avant que l'équipe décide')">
+        <span class="choice-letter">D</span>
+        J'explore les options avant que l'équipe décide
+      </button>
+    </div>
+    <button class="btn-primary" id="btn-3" onclick="nextStep()" disabled>Continuer</button>
+  </div>
+
+  <!-- ÉCRAN 4 — QUESTION 4 -->
+  <div class="screen" id="screen-4">
+    <p class="question-label">Révélation IV / IV</p>
+    <h2 class="question-text">
+      L'aventure touche à sa fin.<br>
+      Qu'est-ce que vous ramenez avec vous?
+    </h2>
+    <div class="choices" id="choices-4">
+      <button class="choice-btn" onclick="selectChoice(this, 4, 'Mémoires', 'Des souvenirs et des émotions gravés en moi')">
+        <span class="choice-letter">A</span>
+        Des souvenirs et des émotions gravés en moi
+      </button>
+      <button class="choice-btn" onclick="selectChoice(this, 4, 'Apprentissages', 'Des leçons concrètes pour la prochaine fois')">
+        <span class="choice-letter">B</span>
+        Des leçons concrètes pour la prochaine fois
+      </button>
+      <button class="choice-btn" onclick="selectChoice(this, 4, 'Liens', 'Des connexions et des nouvelles amitiés')">
+        <span class="choice-letter">C</span>
+        Des connexions et des nouvelles amitiés
+      </button>
+      <button class="choice-btn" onclick="selectChoice(this, 4, 'Victoire', 'La satisfaction d'avoir surpassé mes limites')">
+        <span class="choice-letter">D</span>
+        La satisfaction d'avoir surpassé mes limites
+      </button>
+    </div>
+    <button class="btn-primary" id="btn-4" onclick="showResult()" disabled>Révéler mon profil</button>
+  </div>
+
+  <!-- ÉCRAN 5 — RÉSULTAT -->
+  <div class="screen" id="screen-5">
+    <div class="result-profile">
+      <p class="question-label" id="result-label">Votre profil</p>
+      <h2 class="result-archetype" id="result-archetype">—</h2>
+      <p class="result-subtitle" id="result-desc">—</p>
+
+      <div class="divider"><div class="divider-diamond"></div></div>
+
+      <div class="result-answers" id="result-answers"></div>
+
+      <div class="email-section">
+        <span class="email-label">Recevoir votre profil complet par courriel</span>
+        <input class="email-input" type="email" placeholder="votre@courriel.com" id="email-input">
+        <button class="btn-primary" style="margin-top:1.5rem" onclick="submitData()">
+          Envoyer
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ======================================================
+     PARTICULES DE BRUME
+====================================================== -->
+<script>
+(function createMist() {
+  const fog = document.getElementById('fog');
+  for (let i = 0; i < 6; i++) {
+    const p = document.createElement('div');
+    p.className = 'mist-particle';
+    const size = 200 + Math.random() * 300;
+    p.style.cssText = `
+      width: ${size}px;
+      height: ${size * 0.4}px;
+      top: ${20 + Math.random() * 60}%;
+      background: rgba(140,155,170,1);
+      animation-duration: ${40 + Math.random() * 40}s;
+      animation-delay: ${-Math.random() * 60}s;
+    `;
+    document.body.appendChild(p);
+  }
+})();
+</script>
+
+<!-- ======================================================
+     LOGIQUE PRINCIPALE
+====================================================== -->
+<script>
+
+/* ─── État de l'application ─── */
+const state = {
+  currentStep: 0,
+  totalSteps:  4,
+  answers: {}   /* { 1: {question, value}, 2: ..., etc. } */
+};
+
+/* ─── Questions (pour le récapitulatif) ─── */
+const questionLabels = {
+  1: 'Premier regard',
+  2: 'Décision rapide',
+  3: 'Rôle naturel',
+  4: 'Ce que vous ramenez'
+};
+
+/* ─── Profils d'archétype selon les réponses ─── */
+const archetypes = {
+  Environnement: { name: 'L\'Explorateur Sensoriel', desc: 'Attentif au monde qui vous entoure, vous trouvez la magie dans les détails.' },
+  Stratégie:     { name: 'Le Tacticien',             desc: 'Votre esprit cartographie l\'espace avant même de bouger.' },
+  Collectif:     { name: 'Le Gardien',               desc: 'Le bien-être du groupe est votre boussole naturelle.' },
+  Action:        { name: 'Le Pionnier',              desc: 'Les obstacles vous attirent — c\'est là que vous vous révélez.' },
+  Instinct:      { name: 'L\'Intuif',                desc: 'Vous agissez depuis un endroit profond que la raison n\'explique pas.' },
+  Analyse:       { name: 'L\'Analyste',              desc: 'La clarté de l\'information est votre superpouvoir.' },
+  Consensus:     { name: 'Le Diplomate',             desc: 'Vous savez que les meilleures décisions émergent du collectif.' },
+  Attente:       { name: 'Le Patient Stratège',      desc: 'Votre force réside dans le temps que vous prenez.' },
+  Meneur:        { name: 'Le Leader',                desc: 'Naturellement, vous tracez le chemin pour les autres.' },
+  Soutien:       { name: 'L\'Ancre',                 desc: 'Votre présence stabilise le groupe dans la tempête.' },
+  Ingénieur:     { name: 'L\'Innovateur',            desc: 'Là où les autres voient un mur, vous voyez un puzzle.' },
+  Éclaireur:     { name: 'L\'Éclaireur',             desc: 'Votre rôle est de voir plus loin et de revenir avec la carte.' },
+};
+
+/* ─── Sélection d'une réponse ─── */
+function selectChoice(btn, step, value, label) {
+  /* Déselectionner tous les choix du même écran */
+  document.querySelectorAll(`#choices-${step} .choice-btn`)
+    .forEach(b => b.classList.remove('selected'));
+
+  btn.classList.add('selected');
+
+  /* Sauvegarder la réponse */
+  state.answers[step] = { question: questionLabels[step], value, label };
+
+  /* Activer le bouton suivant */
+  const nextBtn = document.getElementById(`btn-${step}`);
+  if (nextBtn) nextBtn.disabled = false;
+}
+
+/* ─── Transition de fond vidéo ─── */
+function switchBackground(index) {
+  document.querySelectorAll('.bg-layer').forEach((el, i) => {
+    el.classList.toggle('active', i === index);
+  });
+  /*
+  ── INTÉGRATION VIMEO ──────────────────────────────────────────
+  En production, remplace la logique ci-dessus par:
+
+  const players = window.vimeoPlayers; // tableau de players Vimeo
+  players.forEach((p, i) => {
+    const iframe = document.getElementById(`bg-step-${i}`);
+    iframe.style.opacity = i === index ? '1' : '0';
+    if (i === index) p.play();
+    else setTimeout(() => p.pause(), 1400);
+  });
+
+  Et initialise chaque player avec:
+  const player = new Vimeo.Player(iframe);
+  ──────────────────────────────────────────────────────────────
+  */
+}
+
+/* ─── Transition vers l'écran suivant ─── */
+function goToScreen(targetIndex) {
+  const current = document.querySelector('.screen.active');
+  if (current) current.classList.remove('active');
+
+  const next = document.getElementById(`screen-${targetIndex}`);
+  if (next) next.classList.add('active');
+
+  switchBackground(targetIndex);
+  updateProgress();
+  updateCounter();
+}
+
+/* ─── Avancer d'une étape ─── */
+function nextStep() {
+  state.currentStep++;
+  goToScreen(state.currentStep);
+}
+
+/* ─── Mise à jour barre de progression ─── */
+function updateProgress() {
+  const pct = state.currentStep === 0 ? 0
+    : state.currentStep >= state.totalSteps + 1
+    ? 100
+    : (state.currentStep / state.totalSteps) * 100;
+
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+/* ─── Compteur d'étapes ─── */
+function updateCounter() {
+  const counter = document.getElementById('step-counter');
+  if (state.currentStep === 0) {
+    counter.style.opacity = '0';
+  } else if (state.currentStep <= state.totalSteps) {
+    counter.textContent = `${state.currentStep} — ${state.totalSteps}`;
+    counter.style.opacity = '1';
+  } else {
+    counter.style.opacity = '0';
+  }
+}
+
+/* ─── Afficher le résultat ─── */
+function showResult() {
+  /* Déterminer l'archétype dominant (première réponse Q1 comme base) */
+  const firstValue = state.answers[1]?.value || 'Action';
+  const archetype = archetypes[firstValue] || archetypes['Action'];
+
+  document.getElementById('result-archetype').textContent = archetype.name;
+  document.getElementById('result-desc').textContent      = archetype.desc;
+
+  /* Remplir le récapitulatif des réponses */
+  const container = document.getElementById('result-answers');
+  container.innerHTML = '';
+  Object.values(state.answers).forEach(a => {
+    const row = document.createElement('div');
+    row.className = 'answer-row';
+    row.innerHTML = `<span>${a.question}</span><span>${a.label}</span>`;
+    container.appendChild(row);
+  });
+
+  state.currentStep = 5;
+  goToScreen(5);
+}
+
+/* ─── Soumission des données ─── */
+function submitData() {
+  const email = document.getElementById('email-input').value;
+
+  /* ── COLLECTE DES DONNÉES ────────────────────────────────────
+     Le payload complet est prêt à être envoyé à ton backend.
+
+     Option 1 — Webhook / Zapier / Make.com :
+       fetch('https://hooks.zapier.com/hooks/catch/TON_ID/', {
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+         body: JSON.stringify(payload)
+       });
+
+     Option 2 — WP REST API (plugin Contact Form 7 ou Gravity Forms) :
+       fetch('/wp-json/gf/v2/forms/1/entries', {
+         method: 'POST', ...
+       });
+
+     Option 3 — Brevo / Mailchimp API pour ajouter le contact + tag.
+  ─────────────────────────────────────────────────────────────── */
+
+  const payload = {
+    email: email,
+    timestamp: new Date().toISOString(),
+    archetype: document.getElementById('result-archetype').textContent,
+    reponses: state.answers
+  };
+
+  console.log('📤 Données à envoyer:', JSON.stringify(payload, null, 2));
+
+  /* Feedback visuel */
+  const btn = event.target;
+  btn.textContent = 'Profil envoyé  ✦';
+  btn.disabled = true;
+  btn.style.opacity = '0.6';
+}
+
+/* ─── Init ─── */
+updateCounter();
+</script>
+
+</body>
+</html>
